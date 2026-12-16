@@ -84,3 +84,78 @@
 
   actualizar();
 })();
+
+(function () {
+  var HASH_VER = 'f285174468cbce8657478654893edf3b0b3485e5c155db5ee743c4065f57d84c';
+  var HASH_EDITAR = '06b7924a8eeee3e7c69706e8e3e6d194be43b6c1f9fcf16eaf71c1b56423b8e4';
+  var BLOQUEAR = /elimin|borr|a[ñn]ad|nuev|edit|guard|publicar|import|restaur|duplic|agreg|quitar|vaciar|suprim/i;
+  var BORRADO = /elimin|borr|quitar|suprim|vaciar/i;
+  window.modoAcceso = null;
+
+  function sha256(t) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    });
+  }
+
+  var ov = document.createElement('div');
+  ov.id = 'overlay-acceso';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#f4f4f4;display:flex;align-items:center;justify-content:center;font:15px sans-serif';
+  ov.innerHTML = '<form id="form-acceso" style="background:#fff;padding:24px 28px;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.25);min-width:280px">' +
+    '<h2 style="margin:0 0 14px;font-size:1.2rem">La Tajada</h2>' +
+    '<label style="display:block;margin-bottom:6px"><input type="radio" name="modo-acceso" value="ver" checked> Visualizar</label>' +
+    '<label style="display:block;margin-bottom:12px"><input type="radio" name="modo-acceso" value="editar"> Modificar</label>' +
+    '<input type="password" id="pass-acceso" placeholder="Contraseña" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px;margin-bottom:10px">' +
+    '<div id="err-acceso" style="color:#b00020;min-height:1.2em;margin-bottom:8px"></div>' +
+    '<button type="submit" style="padding:8px 16px">Entrar</button></form>';
+  document.body.appendChild(ov);
+
+  var form = document.getElementById('form-acceso');
+  var pass = document.getElementById('pass-acceso');
+  var err = document.getElementById('err-acceso');
+  setTimeout(function () { pass.focus(); }, 50);
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!window.crypto || !crypto.subtle) { err.textContent = 'Este navegador no permite validar la contraseña.'; return; }
+    var modo = form.elements['modo-acceso'].value;
+    var esperado = modo === 'editar' ? HASH_EDITAR : HASH_VER;
+    sha256(pass.value).then(function (h) {
+      if (h !== esperado) { err.textContent = 'Contraseña incorrecta.'; pass.select(); return; }
+      window.modoAcceso = modo;
+      document.body.classList.add(modo === 'editar' ? 'modo-editar' : 'modo-ver');
+      ov.remove();
+      document.dispatchEvent(new CustomEvent('cambioModo', { detail: modo }));
+    });
+  });
+
+  document.addEventListener('click', function (e) {
+    if (window.modoAcceso === 'editar' || !window.modoAcceso) return;
+    var el = e.target.closest ? e.target.closest('button, a, [onclick], input[type=checkbox], input[type=file]') : null;
+    if (!el || el.closest('#bloque-anio')) return;
+    var txt = (el.textContent || '') + ' ' + (el.title || '') + ' ' + (el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : '');
+    if (BLOQUEAR.test(txt)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      window.alert('Modo solo lectura. Vuelve a entrar con la opción Modificar.');
+    }
+  }, true);
+
+  var origShow = window.showConfirm;
+  if (typeof origShow === 'function') {
+    window.showConfirm = function (msg, onOk, onCancel, titulo) {
+      var t = String(titulo || '') + ' ' + String(msg || '');
+      if (BORRADO.test(t) && !/publicar/i.test(String(titulo || ''))) {
+        if (typeof onOk === 'function') onOk();
+        return;
+      }
+      return origShow.apply(this, arguments);
+    };
+  }
+  var origConfirm = window.confirm;
+  window.confirm = function (m) {
+    if (BORRADO.test(String(m || ''))) return true;
+    return origConfirm.call(window, m);
+  };
+})();
