@@ -46,7 +46,8 @@
   bloque.setAttribute('data-vivo', '1');
   bloque.style.cssText = 'position:fixed;top:8px;right:8px;z-index:9999;background:#fff;border:1px solid #ccc;border-radius:6px;padding:6px 10px;font:14px sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.2)';
   bloque.innerHTML = '<label for="selector-anio">Año: </label><select id="selector-anio"></select> <button type="button" id="btn-base">Fijar como año base</button> <span id="info-base"></span>';
-  document.body.appendChild(bloque);
+  // Se ancla a la raíz del documento: el body lleva transform y arrastraría la barra al hacer scroll
+  document.documentElement.appendChild(bloque);
 
   var select = document.getElementById('selector-anio');
   var btnBase = document.getElementById('btn-base');
