@@ -5640,3 +5640,20 @@ initLockUI();;
   });
 })();
 </script></body></html>
+<script>
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    var prev = window.showConfirm;
+    if (typeof prev !== 'function' || prev.__sinConfirmar) return;
+    var nuevo = function (msg, onOk, onCancel, titulo) {
+      if (!/publicar/i.test(String(titulo || ''))) {
+        if (typeof onOk === 'function') onOk();
+        return;
+      }
+      return prev.apply(this, arguments);
+    };
+    nuevo.__sinConfirmar = true;
+    window.showConfirm = nuevo;
+  }, 1500);
+});
+</script>
