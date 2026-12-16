@@ -1,6 +1,6 @@
 (function () {
   var ANIOS_INICIALES = [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035, 2036];
-  var BASE_POR_DEFECTO = 2026;
+  var BASE_POR_DEFECTO = 2027;
   var MIN = 2000, MAX = 2100;
   var OPCION_NUEVO = 'nuevo';
 
@@ -46,6 +46,14 @@
   window.anioBase = base;
   window.anioActual = base;
   pintar(base);
+
+  window.fijarAnioMostrado = function (a) {
+    if (!valido(a)) return;
+    if (anios.indexOf(a) === -1) { anios.push(a); guardarLista(); }
+    pintar(a);
+    window.anioActual = a;
+    actualizar();
+  };
 
   function actualizar() {
     var esBase = window.anioActual === window.anioBase;
