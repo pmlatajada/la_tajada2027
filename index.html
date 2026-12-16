@@ -278,6 +278,10 @@ tr.selected td{outline:2px solid var(--purple);outline-offset:-2px}
 }
 .bulk-bar.visible{display:flex}
 html.dark .bulk-bar{background:#1e1b4b;border-color:#5b21b6}
+.bulk-clear{display:inline-flex;align-items:center;gap:.3rem}
+.bulk-bar .bulk-clear label{font-size:.78rem;color:var(--muted);white-space:nowrap}
+.bulk-bar select{font:inherit;font-size:.78rem;padding:.2rem .3rem;border:1px solid var(--purple-l);border-radius:6px;background:#fff;color:inherit;max-width:10.5rem}
+html.dark .bulk-bar select{background:#111827;border-color:#5b21b6;color:#e5e7eb}
 
 /* Lock — fijo al VIEWPORT (no al alto del documento) */
 .lock-overlay{
@@ -495,7 +499,9 @@ body.readonly .bulk-bar [data-bulk="sabado"],
 body.readonly .bulk-bar [data-bulk="domingo"],
 body.readonly .bulk-bar [data-bulk="lunes"],
 body.readonly .bulk-bar [data-bulk="cena"],
-body.readonly .bulk-bar [data-bulk="clear-att"]{opacity:.45;pointer-events:none}
+body.readonly .bulk-bar [data-bulk="clear-att"],
+body.readonly .bulk-bar [data-bulk="clear-field"],
+body.readonly .bulk-bar #bulk-clear-field{opacity:.45;pointer-events:none}
 body.readonly .editable{cursor:default}
 body.readonly .editable:hover{outline:none}
 body.readonly .grupo-recibido{pointer-events:none;opacity:.7}
@@ -745,6 +751,23 @@ html.dark .btn-lock.unlocked{background:#14532d;color:#bbf7d0;border-color:#1665
     <button class="btn btn-sm btn-primary" data-bulk="lunes">Marcar Lun</button>
     <button class="btn btn-sm btn-primary" data-bulk="cena">Marcar Cena</button>
     <button class="btn btn-sm btn-outline" data-bulk="clear-att">Quitar asistencia</button>
+    <span class="bulk-clear">
+      <label for="bulk-clear-field">Vaciar en seleccionados:</label>
+      <select id="bulk-clear-field" title="Campo que se vaciará en los socios seleccionados">
+        <option value="">Elige campo…</option>
+        <option value="cuotaMant">Cuota mant. €</option>
+        <option value="fechaPagoMant">Pago mant.</option>
+        <option value="cuota">Cuota €</option>
+        <option value="fechaPagoCuota">Pago cuota</option>
+        <option value="sabado">Sábado</option>
+        <option value="domingo">Domingo</option>
+        <option value="lunes">Lunes</option>
+        <option value="cenaSabado">Cena</option>
+        <option value="importeCena">Imp. cena €</option>
+        <option value="pagoCena">Pago cena</option>
+      </select>
+      <button class="btn btn-sm btn-outline" data-bulk="clear-field">Vaciar</button>
+    </span>
     <button class="btn btn-sm btn-danger" data-bulk="delete">Eliminar</button>
     <button class="btn btn-sm btn-outline" data-bulk="sel-family">Marcar su(s) grupo(s)</button>
     <button class="btn btn-sm btn-outline" data-bulk="sel-visible">Seleccionar visibles</button>
@@ -2308,6 +2331,49 @@ const ID_BANDA_INFERIOR = 100000000;
 function anioValido(n){ return Number.isInteger(n) && n >= 2000 && n <= 2100; }
 function claveDatos(anio){ return 'lt27_data_v7@' + anio; }
 function claveLog(anio){ return 'lt27_change_log_v1@' + anio; }
+// ===== BORRADOS POR AÑO =====
+// Cada año lleva su propia lista de socios borrados: borrar en un año no afecta a los demás.
+function claveBorrados(anio){ return 'lt27_borrados_v1@' + anio; }
+function leerBorrados(anio){
+  try { const l = JSON.parse(localStorage.getItem(claveBorrados(anio)) || '[]'); return Array.isArray(l) ? l.map(String) : []; } catch (e) { return []; }
+}
+function anotarBorrados(anio, ids){
+  try {
+    const s = new Set(leerBorrados(anio));
+    (ids || []).forEach(id => { if (id != null) s.add(String(id)); });
+    localStorage.setItem(claveBorrados(anio), JSON.stringify(Array.from(s)));
+  } catch (e) {}
+}
+function limpiarBorrados(anio){
+  try { localStorage.removeItem(claveBorrados(anio)); } catch (e) {}
+}
+function filtrarBorrados(anio, lista){
+  if (!Array.isArray(lista)) return lista;
+  const marcados = new Set(leerBorrados(anio));
+  if (!marcados.size) return lista;
+  return lista.filter(d => d && !marcados.has(String(d.id)));
+}
+function reconciliarBorrados(anio){
+  try {
+    const presentes = new Set((data || []).map(d => String(d.id)));
+    const quedan = leerBorrados(anio).filter(id => !presentes.has(id));
+    localStorage.setItem(claveBorrados(anio), JSON.stringify(quedan));
+  } catch (e) {}
+}
+function datosEmbebidos(anio){
+  return filtrarBorrados(anio, structuredClone(ORIGINAL_DATA));
+}
+async function borrarEnNube(ids){
+  if (!CLOUD.enabled || !canEdit || !ids || !ids.length) return;
+  try {
+    const tramo = tramoIds(anioDatos);
+    const lista = ids.map(id => (Number(id) || 0) + tramo.off).join(',');
+    const res = await cloudFetch('?id=in.(' + lista + ')', { method: 'DELETE', headers: { 'Prefer': 'return=minimal' } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+  } catch (e) {
+    try { console.error('No se pudo borrar en la nube', e); } catch (_) {}
+  }
+}
 function tramoIds(anio){
   if (anio >= ANIO_ID_BASE) {
     const o = (anio - ANIO_ID_BASE) * ID_TRAMO;
@@ -2340,7 +2406,7 @@ function anioInicialDatos(){
   return ANIO_ID_BASE;
 }
 let anioDatos = anioInicialDatos();
-let data = leerDatosAnio(anioDatos) || (anioDatos === ANIO_ID_BASE ? structuredClone(ORIGINAL_DATA) : []);
+let data = leerDatosAnio(anioDatos) || (anioDatos === ANIO_ID_BASE ? datosEmbebidos(anioDatos) : []);
 try { window.anioDatos = anioDatos; } catch (e) {}
 data.forEach(d => { if (d.recibido == null) d.recibido = 0; });
 let visibleCols = JSON.parse(localStorage.getItem('lt27_cols_v1796815629993') || 'null');
@@ -2968,13 +3034,13 @@ async function fetchCloudRows(anio) {
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const rows = await res.json();
   if (!Array.isArray(rows)) return [];
-  return rows.map(r => {
+  return filtrarBorrados(anioConsulta, rows.map(r => {
     const d = Object.assign({}, r.data || {});
     d.id = d.id != null ? d.id : (Number(r.id) - tramo.off);
     d._sid = r.id;
     if (d.recibido == null) d.recibido = 0;
     return d;
-  });
+  }));
 }
 
 /** Fusiona por id: no se pierden socios. Prioridad: local/memoria > nube en campos. */
@@ -3021,17 +3087,18 @@ async function loadFromCloud(anio) {
     // Nunca sustituir por una nube con muchos menos registros (evita perder socios)
     const esAnioBase = anioCarga === ANIO_ID_BASE;
     const localCount = Array.isArray(data) ? data.length : 0;
-    const embeddedCount = esAnioBase && Array.isArray(ORIGINAL_DATA) ? ORIGINAL_DATA.length : 0;
+    const embebidos = datosEmbebidos(anioCarga);
+    const embeddedCount = esAnioBase && Array.isArray(embebidos) ? embebidos.length : 0;
     const minKeep = Math.max(localCount, embeddedCount);
     if (rows.length + 5 < minKeep && minKeep > 20) {
       // Fusionar en vez de reemplazar
-      data = mergeById(data && data.length ? data : ORIGINAL_DATA, rows);
+      data = mergeById(data && data.length ? data : embebidos, rows);
       setCloudStatus('ok', '☁ Fusionado (' + data.length + '; nube ' + rows.length + ')');
     } else {
       data = mergeById(rows, data && data.length ? data : []);
       // si tras merge hay menos que el embebido, recuperar faltantes del embebido (solo año base)
       if (esAnioBase && data.length + 5 < embeddedCount) {
-        data = mergeById(ORIGINAL_DATA, data);
+        data = mergeById(embebidos, data);
       }
       setCloudStatus('ok', '☁ En línea (' + data.length + ')');
     }
@@ -3152,7 +3219,7 @@ async function cloudRefresh() {
     data = mergeById(data, rows);
     if (data.length < before && anioDatos === ANIO_ID_BASE) {
       // no debería ocurrir con mergeById
-      data = mergeById(data, ORIGINAL_DATA);
+      data = mergeById(data, datosEmbebidos(anioDatos));
     }
     guardarDatosAnio(anioDatos, data);
     render();
@@ -3387,6 +3454,7 @@ function undoChange(i) {
   const entry = changeLog[i];
   if (!entry) return;
   try { data = JSON.parse(entry.snapshot); } catch (e) { return; }
+  reconciliarBorrados(anioDatos);
   changeLog = changeLog.slice(i + 1);
   saveChangeLog();
   saveData();
@@ -3397,6 +3465,7 @@ function undoAllChanges() {
   if (!changeLog.length) return;
   const last = changeLog[changeLog.length - 1];
   try { data = JSON.parse(last.snapshot); } catch (e) { return; }
+  reconciliarBorrados(anioDatos);
   changeLog = [];
   saveChangeLog();
   saveData();
@@ -4192,15 +4261,41 @@ document.getElementById('bulk-bar').addEventListener('click', e => {
     render();
     return;
   }
-  js
-if (action==='delete') {
+  if (action==='clear-field') {
+    const sel = document.getElementById('bulk-clear-field');
+    const key = sel ? sel.value : '';
+    if (!key) {
+      if (typeof showToast === 'function') showToast({ kind:'err', title:'Vaciar campo', msg:'Elige primero el campo que quieres vaciar.', ttl:4000 });
+      return;
+    }
+    if (!ids.length) return;
+    const booleanos = ['sabado','domingo','lunes','cenaSabado'];
     pushHistory();
+    let tocados = 0;
+    ids.forEach(id => {
+      const row = data.find(d => d.id === id);
+      if (!row) return;
+      row[key] = booleanos.indexOf(key) >= 0 ? 0 : null;
+      tocados++;
+    });
+    sessionEdits++;
+    saveData(); render();
+    if (typeof showToast === 'function') {
+      const lbl = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : key;
+      showToast({ kind:'ok', title:'Vaciar campo', msg: lbl + ' vaciado en ' + tocados + (tocados === 1 ? ' socio' : ' socios'), ttl:3500 });
+    }
+    return;
+  }
+  if (action==='delete') {
+    pushHistory();
+    anotarBorrados(anioDatos, ids);
     data = data.filter(d => !selected.has(d.id));
     selected.clear();
     sessionEdits++;
     saveData(); render();
+    borrarEnNube(ids);
     return;
-}
+  }
   pushHistory();
   ids.forEach(id => {
     const row = data.find(d => d.id===id);
@@ -4898,7 +4993,7 @@ function exportHTML() {
       return;
     }
     const toEmbed = (typeof mergeById === 'function')
-      ? mergeById(ORIGINAL_DATA, data)
+      ? mergeById(datosEmbebidos(anioDatos), data)
       : data;
     const snapshot = JSON.stringify(toEmbed.map(row => {
       const d = Object.assign({}, row);
@@ -5244,6 +5339,7 @@ async function driveDownloadBackup() {
       () => {
         pushHistory();
         data = imported;
+        reconciliarBorrados(anioDatos);
         data.forEach(d => { if (d.recibido == null) d.recibido = 0; });
         sessionEdits++;
         saveData();
@@ -5485,6 +5581,7 @@ document.getElementById('file-import').onchange = async (e) => {
     showConfirm(`¿Importar ${imported.length} registros? Se reemplazarán los datos actuales (puedes deshacer).`, () => {
       pushHistory();
       data = imported;
+      reconciliarBorrados(anioDatos);
       sessionEdits++;
       saveData(); render();
     }, null, 'Importar datos');
@@ -5536,6 +5633,7 @@ document.getElementById('btn-restore').onclick = () => {
   showConfirm('¿Restaurar todos los datos a la versión original? Se perderán los cambios locales (puedes deshacer después).', () => {
     pushHistory();
     data = structuredClone(ORIGINAL_DATA);
+    limpiarBorrados(anioDatos);
     try { localStorage.removeItem(claveDatos(anioDatos)); localStorage.removeItem('lt27_data_v7'); } catch (e) {}
     sessionEdits = 0;
     saveData(); render();
@@ -5578,7 +5676,7 @@ initLockUI();;
   setCloudStatus('pending', '☁ Conectando…');
   // Base: datos embebidos solo para el año de los ids originales
   const esAnioBaseDatos = anioDatos === ANIO_ID_BASE;
-  let base = esAnioBaseDatos ? structuredClone(ORIGINAL_DATA) : [];
+  let base = esAnioBaseDatos ? datosEmbebidos(anioDatos) : [];
   // Fusionar localStorage si existe (cambios en este dispositivo)
   try {
     const local = leerDatosAnio(anioDatos);
@@ -5602,8 +5700,8 @@ initLockUI();;
   }
 
   // Garantía final: nunca quedar por debajo del embebido (solo año base de ids)
-  if (esAnioBaseDatos && data.length + 5 < ORIGINAL_DATA.length) {
-    data = mergeById(ORIGINAL_DATA, data);
+  if (esAnioBaseDatos && data.length + 5 < datosEmbebidos(anioDatos).length) {
+    data = mergeById(datosEmbebidos(anioDatos), data);
   }
   guardarDatosAnio(anioDatos, data);
   try {
@@ -5729,7 +5827,7 @@ window.addEventListener('load', function () {
       var l = leerDatosAnio(candidatos[i]);
       if (l && l.length) return l;
     }
-    if (anioNuevo === ANIO_ID_BASE) return ORIGINAL_DATA;
+    if (anioNuevo === ANIO_ID_BASE) return datosEmbebidos(ANIO_ID_BASE);
     return null;
   }
   window.cambiarAnioDatos = async function (nuevo) {
