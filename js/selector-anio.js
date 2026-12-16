@@ -23,15 +23,27 @@
     localStorage.setItem('aniosLista', JSON.stringify(anios));
   }
 
-  // Quitar copias estáticas de la barra que vengan incrustadas en la página guardada
-  for (;;) {
-    var previo = document.getElementById('bloque-anio');
-    if (!previo || !previo.parentNode) break;
-    previo.parentNode.removeChild(previo);
+  // Quitar copias estáticas de la barra que vengan incrustadas en la página guardada.
+  // Se repite tras cargar el documento porque la copia puede estar más abajo en el HTML.
+  function limpiarBarras() {
+    var copias = document.querySelectorAll('#bloque-anio');
+    for (var i = 0; i < copias.length; i++) {
+      if (copias[i].getAttribute('data-vivo') !== '1' && copias[i].parentNode) {
+        copias[i].parentNode.removeChild(copias[i]);
+      }
+    }
   }
+  limpiarBarras();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', limpiarBarras);
+  }
+  setTimeout(limpiarBarras, 0);
+  setTimeout(limpiarBarras, 300);
+  setTimeout(limpiarBarras, 1500);
 
   var bloque = document.createElement('div');
   bloque.id = 'bloque-anio';
+  bloque.setAttribute('data-vivo', '1');
   bloque.style.cssText = 'position:fixed;top:8px;right:8px;z-index:9999;background:#fff;border:1px solid #ccc;border-radius:6px;padding:6px 10px;font:14px sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.2)';
   bloque.innerHTML = '<label for="selector-anio">Año: </label><select id="selector-anio"></select> <button type="button" id="btn-base">Fijar como año base</button> <span id="info-base"></span>';
   document.body.appendChild(bloque);
