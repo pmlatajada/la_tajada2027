@@ -2760,7 +2760,7 @@ function tryUnlock(e) {
       hideLockOverlay();
       updateLockButton();
       goToAppStart();
-      if (val === editExpected) {
+      if (val === editExpected || val === entryExpected) {
         canEdit = true;
         document.body.classList.remove('readonly');
         updateLockButton();
