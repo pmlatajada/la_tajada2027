@@ -23,6 +23,13 @@
     localStorage.setItem('aniosLista', JSON.stringify(anios));
   }
 
+  // Quitar copias estáticas de la barra que vengan incrustadas en la página guardada
+  for (;;) {
+    var previo = document.getElementById('bloque-anio');
+    if (!previo || !previo.parentNode) break;
+    previo.parentNode.removeChild(previo);
+  }
+
   var bloque = document.createElement('div');
   bloque.id = 'bloque-anio';
   bloque.style.cssText = 'position:fixed;top:8px;right:8px;z-index:9999;background:#fff;border:1px solid #ccc;border-radius:6px;padding:6px 10px;font:14px sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.2)';
