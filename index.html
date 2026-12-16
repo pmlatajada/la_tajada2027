@@ -2236,7 +2236,7 @@ html.dark .btn-lock.unlocked{background:#14532d;color:#bbf7d0;border-color:#1665
 <div id="confirm-dialog" class="dialog hidden" style="align-items: center;">
   <div class="dialog-box" style="">
     <h3 id="dlg-title">Confirmar</h3>
-    <p id="confirm-msg">¿Cambiar <strong>Cuota mant. €</strong> de <em>Diego Santamaria Arnaez</em>?<br><span style="color:var(--muted)">De: 35 → A: (vacío)</span></p>
+    <p id="confirm-msg"></p>
     <div class="dialog-actions">
       <button id="confirm-cancel" class="btn btn-outline">Cancelar</button>
       <button id="confirm-ok" class="btn btn-primary">Confirmar</button>
@@ -4051,20 +4051,12 @@ function onCellClick(e) {
 
       td.classList.remove('editing', 'edit-invalid');
       if (String(newVal) !== String(current ?? '')) {
-        const label = COLUMNS.find(c => c.key === key)?.label || key;
-        showConfirm(
-          `¿Cambiar <strong>${label}</strong> de <em>${row.nombre || ''} ${row.apellidos || ''}</em>?<br><span style="color:var(--muted)">De: ${current ?? '(vacío)'} → A: ${newVal ?? '(vacío)'}</span>`,
-          () => {
-            pushHistory();
-            row[key] = newVal;
-            sessionEdits++;
-            saveData();
-            render();
-          },
-          () => render(),
-          'Confirmar',
-          td
-        );
+        // Guardado directo, sin diálogo de confirmación
+        pushHistory();
+        row[key] = newVal;
+        sessionEdits++;
+        saveData();
+        render();
         return;
       }
     } else {
