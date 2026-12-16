@@ -1,0 +1,33 @@
+name: Parchear index.html
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  parchear:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar cambios
+        run: |
+          python3 - <<'PY'
+          p = 'index.html'
+          s = open(p, encoding='utf-8').read()
+          s = s.replace('abra24ia', 'pmlatajada')
+          tag = '<script src="js/selector-anio.js"></script>'
+          if 'js/selector-anio.js' not in s:
+              i = s.rfind('</body>')
+              if i == -1:
+                  raise SystemExit('No se encontro </body>')
+              s = s[:i] + tag + '\n' + s[i:]
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet && echo "Sin cambios" || (git commit -m "Parchear index.html: pmlatajada y selector de año" && git push)
