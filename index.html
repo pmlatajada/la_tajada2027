@@ -4150,16 +4150,15 @@ document.getElementById('bulk-bar').addEventListener('click', e => {
     render();
     return;
   }
-  if (action==='delete') {
-    showConfirm(`¿Eliminar ${ids.length} socio(s)? Esta acción se puede deshacer.`, () => {
-      pushHistory();
-      data = data.filter(d => !selected.has(d.id));
-      selected.clear();
-      sessionEdits++;
-      saveData(); render();
-    }, null, 'Eliminar');
+  js
+if (action==='delete') {
+    pushHistory();
+    data = data.filter(d => !selected.has(d.id));
+    selected.clear();
+    sessionEdits++;
+    saveData(); render();
     return;
-  }
+}
   pushHistory();
   ids.forEach(id => {
     const row = data.find(d => d.id===id);
