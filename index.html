@@ -671,7 +671,6 @@ html.dark .btn-lock.unlocked{background:#14532d;color:#bbf7d0;border-color:#1665
       <p class="subtitle">Arrastra títulos de columna para reordenar · Clic en título para ordenar filas · Sábado/Domingo… abren hoja</p>
     </div>
     <div class="actions">
-      <button id="btn-lock" type="button" class="btn btn-lock unlocked" title="Clic para bloquear la edición">🔓 Editable · Bloquear</button>
       <input id="search" type="text" placeholder="Buscar nombre, DNI, email…">
       <button id="btn-add" class="btn btn-primary">+ Añadir</button>
       <button id="btn-download-page" type="button" class="btn btn-outline" title="Descargar copia idéntica de esta página">Descargar página</button>
@@ -2291,23 +2290,6 @@ html.dark .btn-lock.unlocked{background:#14532d;color:#bbf7d0;border-color:#1665
 <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
 
-<!-- Bloqueo por contraseña -->
-<div id="lock-overlay" class="lock-overlay hidden" aria-hidden="true" style="position: fixed; inset: 0px; width: 100vw; height: 100vh; max-height: 100vh; z-index: 9999; display: none; align-items: center; justify-content: center; padding: 1rem; margin: 0px; overflow: auto; background: rgba(15, 23, 42, 0.6); box-sizing: border-box; pointer-events: auto;">
-  <div class="lock-box" role="dialog" aria-modal="true" aria-labelledby="lock-title">
-    <h3 id="lock-title">Peña Mixta La Tajada 2027</h3>
-    <p id="lock-desc">Introduce la contraseña para entrar.</p>
-    <div class="lock-hint" id="lock-hint"></div>
-    <form id="lock-form" autocomplete="on" onsubmit="return tryUnlock(event)">
-      <input type="password" id="lock-pass" name="password" placeholder="Contraseña" autocomplete="current-password">
-      <div class="lock-error" id="lock-error"></div>
-      <div class="lock-actions">
-        <button type="submit" class="btn btn-primary" id="lock-unlock" onclick="return tryUnlock(event)">Entrar</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-
 <!-- Últimos cambios -->
 <div id="changes-dialog" class="dialog hidden">
   <div class="dialog-box" style="max-width: 520px; position: fixed; left: 1081.35px; top: 12px; margin: 0px;">
@@ -2739,8 +2721,6 @@ function placeDialogNear(dlg) {
   if (box) placeNear(box, lastActionEl);
 }
 
-const ENTRY_PASSWORD = 'ltjd';
-const EDIT_PASSWORD = 'ltjd27';
 let entryVerified = false;
 let canEdit = false;
 let lockDialogOpen = false;
@@ -2847,64 +2827,7 @@ function lockEditing() {
   stopCloudAutoBackup();
 }
 
-/** Desbloquear con contraseña. Disponible como window.tryUnlock */
-function tryUnlock(e) {
-  if (e) {
-    try { e.preventDefault(); } catch (err) {}
-    try { e.stopPropagation(); } catch (err) {}
-  }
-  const inp = document.getElementById('lock-pass');
-  const errEl = document.getElementById('lock-error');
-  const raw = inp ? String(inp.value || '') : '';
-  const val = raw.trim().toLowerCase();
-  const entryExpected = String(ENTRY_PASSWORD).trim().toLowerCase();
-  const editExpected = String(EDIT_PASSWORD).trim().toLowerCase();
-  if (!entryVerified) {
-    if (val === entryExpected || val === editExpected) {
-      if (errEl) errEl.textContent = '';
-      entryVerified = true;
-      lockDialogOpen = false;
-      hideLockOverlay();
-      updateLockButton();
-      goToAppStart();
-      if (val === editExpected || val === entryExpected) {
-        canEdit = true;
-        document.body.classList.remove('readonly');
-        updateLockButton();
-        startCloudAutoBackup();
-        cloudDirty = true;
-        setCloudStatus('pending', '☁ Auto-sync: subiendo…');
-      }
-      return false;
-    }
-    if (errEl) errEl.textContent = 'Contraseña incorrecta.';
-    if (inp) { try { inp.focus(); inp.select(); } catch (e) {} }
-    return false;
-  }
-  const expected = editExpected;
-  if (val && val === expected) {
-    if (errEl) errEl.textContent = '';
-    try { sessionStorage.setItem('lt27_unlocked_v1796815629993', '1'); } catch (err) {}
-    canEdit = true;
-    lockDialogOpen = false;
-    document.body.classList.remove('lock-open');
-    document.body.classList.remove('readonly');
-    hideLockOverlay();
-    updateLockButton();
-    goToAppStart();
-    startCloudAutoBackup();
-    cloudDirty = true;
-    setCloudStatus('pending', '☁ Auto-sync: subiendo…');
-    setTimeout(function () { if (canEdit) saveToCloud(); }, 400);
-    setTimeout(function () { if (typeof notifyPaymentAlerts === 'function') notifyPaymentAlerts(false); }, 600);
-    return false; // por si viene de submit de form
-  }
-  if (errEl) errEl.textContent = 'Contraseña incorrecta';
-  if (inp) {
-    try { inp.focus(); inp.select(); } catch (err) {}
-  }
-  return false;
-}
+function tryUnlock(e) { if (e) { try { e.preventDefault(); } catch (err) {} } return false; }
 
 function enterViewOnly(e) {
   if (e) {
@@ -2928,68 +2851,18 @@ function toggleLockButton(e) {
 }
 
 function initLockUI() {
-  try { sessionStorage.removeItem('lt27_unlocked_v1796815629993'); } catch (e) {}
-  canEdit = false;
-  lockDialogOpen = true;
-  document.body.classList.add('lock-open');
+  entryVerified = true;
+  canEdit = true;
+  lockDialogOpen = false;
+  document.body.classList.remove('lock-open');
   document.body.classList.remove('readonly');
-  showLockOverlay();
-
-  // Exponer en window para onclick/onsubmit del HTML
-  window.tryUnlock = tryUnlock;
-  window.enterViewOnly = enterViewOnly;
-  window.toggleLockButton = toggleLockButton;
-  window.showLockOverlay = showLockOverlay;
-
-  const form = document.getElementById('lock-form');
-  if (form) {
-    form.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      tryUnlock(ev);
-    });
-  }
-  const viewBtn = document.getElementById('lock-view');
-  if (viewBtn) {
-    viewBtn.addEventListener('click', function (ev) {
-      ev.preventDefault();
-      enterViewOnly(ev);
-    });
-  }
-  const unlockBtn = document.getElementById('lock-unlock');
-  if (unlockBtn) {
-    unlockBtn.addEventListener('click', function (ev) {
-      // submit del form ya lo cubre; por si acaso
-      if (form) return;
-      ev.preventDefault();
-      tryUnlock(ev);
-    });
-  }
-  const passInp = document.getElementById('lock-pass');
-  if (passInp) {
-    passInp.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        tryUnlock(ev);
-      }
-    });
-  }
-  const lockBtn = document.getElementById('btn-lock');
-  if (lockBtn) lockBtn.addEventListener('click', toggleLockButton);
-  const st = document.getElementById('lock-status');
-  if (st) st.addEventListener('click', toggleLockButton);
-
-  const overlay = document.getElementById('lock-overlay');
-  if (overlay) {
-    overlay.addEventListener('click', function (ev) {
-      if (ev.target === overlay) {
-        const inp = document.getElementById('lock-pass');
-        if (inp) try { inp.focus(); } catch (e) {}
-      }
-    });
-  }
+  hideLockOverlay();
   updateLockButton();
+  window.tryUnlock = function () { return false; };
+  window.enterViewOnly = function () { return false; };
+  window.toggleLockButton = function () {};
+  window.showLockOverlay = function () {};
 }
-
 
 // ===== NUBE (Supabase, sin login) =====
 const CLOUD = {
