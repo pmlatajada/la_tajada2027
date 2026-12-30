@@ -80,7 +80,7 @@ body{
   display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;
   gap:.75rem;margin-bottom:.85rem;
   animation:slideDown 0.4s var(--ease) both;
-  position:relative;z-index:40;
+  position:relative;z-index:500;
 }
 h1{
   font-family:var(--font-display);
@@ -703,6 +703,7 @@ html.dark .btn-lock.unlocked{background:#14532d;color:#bbf7d0;border-color:#1665
           <button type="button" data-export="html">HTML (página idéntica)</button>
           <button type="button" data-export="image">Imagen (PNG)</button>
           <button type="button" data-export="json">JSON (backup)</button>
+          <button type="button" data-export="zip">ZIP (Excel, CSV y JSON)</button>
           <div class="export-sep"></div>
           <span class="export-label">Google Drive</span>
           <button type="button" data-export="drive-up">Subir JSON a Drive</button>
@@ -4747,7 +4748,7 @@ function cellExportValue(d, c) {
   return String(v);
 }
 
-function exportCSV() {
+function buildCSVText() {
   const { cols, rows } = getExportRowsAndCols();
   const headers = cols.map(c => c.label);
   const lines = rows.map(d => cols.map(c => {
@@ -4756,28 +4757,35 @@ function exportCSV() {
     return v;
   }).join(','));
   const csv = '\uFEFF' + [headers.join(','), ...lines].join('\n');
-  downloadBlob(csv, 'Pena_Mixta_La_Tajada_2027.csv', 'text/csv;charset=utf-8;');
+  return csv;
+}
+
+function exportCSV() {
+  downloadBlob(buildCSVText(), 'Pena_Mixta_La_Tajada_2027.csv', 'text/csv;charset=utf-8;');
 }
 
 
+
 // --- ZIP mínimo (método STORE) para xlsx/docx ---
-function crc32(str) {
-  // CRC32 sobre bytes UTF-8
-  const bytes = new TextEncoder().encode(str);
-  let c = 0 ^ (-1);
-  const table = crc32.table || (crc32.table = (() => {
-    const t = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c0 = n;
-      for (let k = 0; k < 8; k++) c0 = (c0 & 1) ? (0xEDB88320 ^ (c0 >>> 1)) : (c0 >>> 1);
-      t[n] = c0 >>> 0;
-    }
-    return t;
-  })());
-  for (let i = 0; i < bytes.length; i++) {
-    c = table[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+function crc32Tabla() {
+  if (crc32Tabla.t) return crc32Tabla.t;
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c0 = n;
+    for (let k = 0; k < 8; k++) c0 = (c0 & 1) ? (0xEDB88320 ^ (c0 >>> 1)) : (c0 >>> 1);
+    t[n] = c0 >>> 0;
   }
+  crc32Tabla.t = t;
+  return t;
+}
+function crc32Bytes(bytes) {
+  const table = crc32Tabla();
+  let c = 0 ^ (-1);
+  for (let i = 0; i < bytes.length; i++) c = table[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
   return (c ^ (-1)) >>> 0;
+}
+function crc32(str) {
+  return crc32Bytes(new TextEncoder().encode(str));
 }
 
 function u16(n) { return [n & 0xFF, (n >> 8) & 0xFF]; }
@@ -4794,8 +4802,9 @@ function zipStore(files) {
 
   files.forEach(f => {
     const nameBytes = encoder.encode(f.name);
-    const data = encoder.encode(f.content);
-    const crc = crc32(f.content);
+    const esTexto = typeof f.content === 'string';
+    const data = esTexto ? encoder.encode(f.content) : f.content;
+    const crc = esTexto ? crc32(f.content) : crc32Bytes(data);
     const size = data.length;
 
     // Local file header
@@ -4876,7 +4885,7 @@ function xmlEsc(s) {
     .replace(/"/g, '&quot;');
 }
 
-function exportExcel() {
+function buildXLSXBytes() {
   // XLSX real (Office Open XML)
   const { cols, rows } = getExportRowsAndCols();
 
@@ -4956,7 +4965,34 @@ function exportExcel() {
     { name: 'xl/_rels/workbook.xml.rels', content: wbRels },
     { name: 'xl/worksheets/sheet1.xml', content: sheet },
   ]);
-  downloadBytes(bytes, 'Pena_Mixta_La_Tajada_2027.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  return bytes;
+}
+
+function exportExcel() {
+  downloadBytes(buildXLSXBytes(), 'Pena_Mixta_La_Tajada_2027.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+
+function exportZIP() {
+  // Un solo archivo con Excel, CSV y copia JSON del ejercicio abierto.
+  const anio = (typeof anioDatos !== 'undefined' && anioDatos) ? anioDatos : new Date().getFullYear();
+  const base = 'Pena_Mixta_La_Tajada_' + anio;
+  const ahora = new Date();
+  const fecha = ahora.getFullYear() + '-' + String(ahora.getMonth() + 1).padStart(2, '0') + '-' + String(ahora.getDate()).padStart(2, '0');
+  const socios = Array.isArray(data) ? data.length : 0;
+  const leeme = 'Peña Mixta La Tajada ' + anio + '\n' +
+    'Exportado el ' + ahora.toLocaleString('es-ES') + '\n' +
+    'Socios en el ejercicio: ' + socios + '\n\n' +
+    'Contenido del ZIP:\n' +
+    ' - ' + base + '.xlsx: tabla en Excel con las columnas visibles\n' +
+    ' - ' + base + '.csv: la misma tabla en CSV\n' +
+    ' - ' + base + '_backup.json: copia de seguridad para volver a importar\n';
+  const bytes = zipStore([
+    { name: base + '.xlsx', content: buildXLSXBytes() },
+    { name: base + '.csv', content: buildCSVText() },
+    { name: base + '_backup.json', content: JSON.stringify(data, null, 2) },
+    { name: 'LEEME.txt', content: leeme }
+  ]);
+  downloadBytes(bytes, base + '_' + fecha + '.zip', 'application/zip');
 }
 
 function exportWord() {
@@ -5591,6 +5627,24 @@ function closeExportMenu() {
   document.getElementById('export-menu')?.classList.remove('open');
   document.querySelector('.export-wrap')?.classList.remove('menu-open');
 }
+// Coloca el desplegable junto al botón sin que se salga de la ventana
+function posicionarMenuExport() {
+  const menu = document.getElementById('export-menu');
+  const btn = document.getElementById('btn-export');
+  if (!menu || !btn || !menu.classList.contains('open')) return;
+  const wrap = menu.parentElement;
+  const wr = wrap.getBoundingClientRect();
+  const br = btn.getBoundingClientRect();
+  const margen = 8;
+  const mw = menu.offsetWidth;
+  let left = br.right - mw - wr.left;
+  left = Math.max(margen - wr.left, Math.min(left, window.innerWidth - margen - mw - wr.left));
+  menu.style.left = Math.round(left) + 'px';
+  menu.style.right = 'auto';
+  menu.style.top = Math.round(br.bottom - wr.top + margen) + 'px';
+  const disponible = window.innerHeight - br.bottom - margen * 2;
+  menu.style.maxHeight = Math.round(Math.max(160, Math.min(disponible, window.innerHeight * 0.7, 448))) + 'px';
+}
 function toggleExportMenu() {
   const menu = document.getElementById('export-menu');
   const wrap = document.querySelector('.export-wrap');
@@ -5598,7 +5652,11 @@ function toggleExportMenu() {
   const willOpen = !menu.classList.contains('open');
   menu.classList.toggle('open', willOpen);
   wrap?.classList.toggle('menu-open', willOpen);
+  if (willOpen) posicionarMenuExport();
 }
+window.addEventListener('resize', () => {
+  if (document.getElementById('export-menu')?.classList.contains('open')) posicionarMenuExport();
+});
 document.getElementById('btn-export')?.addEventListener('click', e => {
   e.stopPropagation();
   toggleExportMenu();
@@ -5614,6 +5672,7 @@ document.getElementById('export-menu')?.addEventListener('click', e => {
   else if (t === 'word') exportWord();
   else if (t === 'html') exportHTML();
   else if (t === 'image') exportImage();
+  else if (t === 'zip') exportZIP();
   else if (t === 'json') {
     const json = JSON.stringify(data, null, 2);
     downloadBlob(json, 'Pena_Mixta_La_Tajada_2027_backup.json', 'application/json');
