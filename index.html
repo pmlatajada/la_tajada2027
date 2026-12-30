@@ -3457,6 +3457,54 @@ document.addEventListener('cambioAnio', async function (evento) {
 
   let lista = leerDatosAnio(siguiente);
 
+  // Copia única desde la nube REAL de 2027 hacia la banda independiente de 2026.
+  // El marcador se escribe solo después de confirmar todos los lotes en Supabase.
+  if (siguiente === 2026) {
+    const marcaMigracion = 'lt27_cloud_migracion_2027_a_2026_v2';
+    let migrado = false;
+    try { migrado = localStorage.getItem(marcaMigracion) === '1'; } catch (e) {}
+    if (!migrado && CLOUD.enabled) {
+      try {
+        setCloudStatus('pending', '☁ Copiando datos 2027 → 2026…');
+        const origen2027 = await fetchCloudRows(2027);
+        if (!Array.isArray(origen2027) || origen2027.length === 0) {
+          throw new Error('La nube no devuelve registros para 2027; no se ha copiado nada.');
+        }
+        const tramoDestino = tramoIds(2026);
+        const copia2026 = origen2027.map(function (socio) {
+          const d = structuredClone(socio);
+          delete d._sid;
+          return d;
+        });
+        const payload = copia2026.map(function (d) {
+          return {
+            id: (Number(d.id) || 0) + tramoDestino.off,
+            data: d,
+            updated_at: new Date().toISOString()
+          };
+        });
+        for (let i = 0; i < payload.length; i += 80) {
+          const respuesta = await cloudFetch('', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+            body: JSON.stringify(payload.slice(i, i + 80))
+          });
+          if (!respuesta.ok) {
+            throw new Error('No se pudo guardar el lote de 2026 (HTTP ' + respuesta.status + ').');
+          }
+        }
+        guardarDatosAnio(2026, copia2026);
+        try { localStorage.setItem(marcaMigracion, '1'); } catch (e) {}
+        lista = copia2026;
+        setCloudStatus('ok', '☁ Copiados ' + copia2026.length + ' registros de 2027 a 2026');
+      } catch (errorMigracion) {
+        console.error('Migración 2027 → 2026 fallida:', errorMigracion);
+        setCloudStatus('err', '☁ No se pudo copiar 2027 a 2026');
+        window.alert('No se han podido copiar los datos de 2027 a 2026. Revisa la conexión y los permisos de la nube. Detalle: ' + errorMigracion.message);
+      }
+    }
+  }
+
   // El año 2026 se inicializa con el conjunto importado, sin tocar 2027.
   if (siguiente === 2026 && (!Array.isArray(lista) || lista.length === 0)) {
     lista = datosEmbebidos(2026);
