@@ -5958,8 +5958,13 @@ async function copiarEjercicio2027a2026EnNube() {
     return validYear(year) ? year : 2027;
   }
   function currentYear() {
+    // El año que se está viendo manda: evita que el selector muestre un
+    // ejercicio distinto del que hay cargado en pantalla.
+    var mostrado = parseInt(window.anioDatos, 10);
+    if (validYear(mostrado)) return mostrado;
     var year = parseInt(localStorage.getItem(CURRENT_KEY), 10);
-    return validYear(year) ? year : baseYear();
+    if (validYear(year)) return year;
+    return baseYear();
   }
   function availableYears() {
     var years = [];
