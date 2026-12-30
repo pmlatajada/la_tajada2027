@@ -159,6 +159,7 @@ input:focus,select:focus,textarea:focus{
   transition:transform var(--t);
 }
 .stat-badge:hover{transform:translateY(-1px)}
+button.stat-badge{cursor:pointer;font:inherit;color:inherit;line-height:inherit}
 .money-bar{
   display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.45rem;
   padding:.55rem .8rem;background:var(--card);border:1px solid var(--border);
@@ -374,7 +375,7 @@ body.lock-open #lock-overlay *{pointer-events:auto !important}
 
 /* Sheet */
 .sheet-view{
-  display:none;position:fixed;inset:0;z-index:90;
+  display:none;position:fixed;inset:0;z-index:15000;
   background:var(--bg);overflow:auto;padding:0;
 }
 .sheet-view.open{display:flex;flex-direction:column;animation:fadeIn 0.25s ease both}
@@ -4107,19 +4108,28 @@ function calcStats() {
   const pagMant = f.filter(isPagadoMant).length;
   const pagCuota = f.filter(isPagadoCuota).length;
   document.getElementById('stats').innerHTML = `
-    <span class="stat-badge">Sábado: <strong>${sab}</strong></span>
-    <span class="stat-badge">Domingo: <strong>${dom}</strong></span>
-    <span class="stat-badge">Lunes: <strong>${lun}</strong></span>
-    <span class="stat-badge">Cena: <strong>${cena}</strong></span>
-    <span class="stat-badge">Adultos: <strong>${adultos}</strong></span>
-    <span class="stat-badge">Niños: <strong>${ninos}</strong></span>
+    <button type="button" class="stat-badge" id="stat-sab" title="Ver quiénes van el sábado">Sábado: <strong>${sab}</strong></button>
+    <button type="button" class="stat-badge" id="stat-dom" title="Ver quiénes van el domingo">Domingo: <strong>${dom}</strong></button>
+    <button type="button" class="stat-badge" id="stat-lun" title="Ver quiénes van el lunes">Lunes: <strong>${lun}</strong></button>
+    <button type="button" class="stat-badge" id="stat-cena" title="Ver quiénes van a la cena">Cena: <strong>${cena}</strong></button>
+    <button type="button" class="stat-badge" id="stat-adultos" title="Ver los adultos">Adultos: <strong>${adultos}</strong></button>
+    <button type="button" class="stat-badge" id="stat-ninos" title="Ver los niños">Niños: <strong>${ninos}</strong></button>
     <button type="button" class="stat-badge" id="stat-pagado-mant" title="Ver quiénes han pagado mantenimiento">Pagado mant.: <strong>${pagMant}</strong></button>
     <button type="button" class="stat-badge" id="stat-pagado-cuota" title="Ver quiénes han pagado cuota">Cuota pagada: <strong>${pagCuota}</strong></button>
-    <span class="stat-badge">Total: <strong>${f.length}</strong></span>`;
-  const bm = document.getElementById('stat-pagado-mant');
-  const bc = document.getElementById('stat-pagado-cuota');
-  if (bm) bm.onclick = () => openSheet('Han pagado mantenimiento (' + pagMant + ')', f.filter(isPagadoMant));
-  if (bc) bc.onclick = () => openSheet('Han pagado cuota (' + pagCuota + ')', f.filter(isPagadoCuota));
+    <button type="button" class="stat-badge" id="stat-total" title="Ver todo el listado">Total: <strong>${f.length}</strong></button>`;
+  const abrirLista = (id, titulo, lista) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = () => openSheet(titulo + ' (' + lista.length + ')', lista);
+  };
+  abrirLista('stat-sab', 'Van el sábado', f.filter(d=>fmtBool(d.sabado)));
+  abrirLista('stat-dom', 'Van el domingo', f.filter(d=>fmtBool(d.domingo)));
+  abrirLista('stat-lun', 'Van el lunes', f.filter(d=>fmtBool(d.lunes)));
+  abrirLista('stat-cena', 'Van a la cena del sábado', f.filter(d=>fmtBool(d.cenaSabado)));
+  abrirLista('stat-adultos', 'Adultos', f.filter(d=>d.tipo==='Adulto'));
+  abrirLista('stat-ninos', 'Niños', f.filter(d=>d.tipo==='Niño'));
+  abrirLista('stat-pagado-mant', 'Han pagado mantenimiento', f.filter(isPagadoMant));
+  abrirLista('stat-pagado-cuota', 'Han pagado cuota', f.filter(isPagadoCuota));
+  abrirLista('stat-total', 'Todos los socios del listado', f);
 
   // money
   let tMant=0, tCuota=0, tCena=0, pMant=0, pCuota=0, pCena=0;
