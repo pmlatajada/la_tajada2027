@@ -5913,6 +5913,32 @@ async function copiarEjercicio2027a2026EnNube() {
     </div>
   </div>
 
+<style>
+/* Selector de año en pantallas pequeñas: barra superior a todo el ancho,
+   sin tapar el título de la página. */
+@media (max-width: 760px) {
+  #bloque-anio {
+    left: 0 !important; right: 0 !important; top: 0 !important;
+    border-radius: 0 !important;
+    border-left: none !important; border-right: none !important; border-top: none !important;
+    padding: 6px 10px !important;
+    font-size: 13px !important;
+    line-height: 1.25 !important;
+    display: flex !important; flex-wrap: wrap !important; align-items: center !important;
+    gap: 4px 8px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .18) !important;
+  }
+  #bloque-anio label { font-weight: 600; }
+  #bloque-anio #selector-anio { max-width: 34vw; font-size: 13px; }
+  #bloque-anio #btn-base {
+    font-size: 12px; padding: 3px 8px; line-height: 1.2;
+    border: 1px solid var(--border, #ccc); border-radius: 6px;
+    background: var(--card, #fff); color: inherit; cursor: pointer;
+  }
+  #bloque-anio #btn-base:disabled { opacity: .55; cursor: default; }
+  #bloque-anio #info-base { font-size: 11px; opacity: .8; }
+}
+</style>
 <script>
 /* Selector anual: cada ejercicio mantiene sus propios datos.
    El año base solo se utiliza como plantilla al crear un ejercicio nuevo. */
@@ -5963,6 +5989,12 @@ async function copiarEjercicio2027a2026EnNube() {
     var addOptionNode = select.querySelector('option[value="nuevo"]');
     select.insertBefore(option, addOptionNode || null);
   }
+  function ajustarEspacio() {
+    var block = document.getElementById('bloque-anio');
+    if (!block) return;
+    var movil = window.matchMedia('(max-width: 760px)').matches;
+    document.body.style.paddingTop = movil ? (block.offsetHeight + 'px') : '';
+  }
   function updateBaseUI() {
     var select = document.getElementById('selector-anio');
     var button = document.getElementById('btn-base');
@@ -5972,6 +6004,7 @@ async function copiarEjercicio2027a2026EnNube() {
     var base = baseYear();
     button.disabled = !validYear(selectedYear) || selectedYear === base;
     info.textContent = selectedYear === base ? '(año base)' : '(año base: ' + base + ')';
+    ajustarEspacio();
   }
   function syncSelector(year) {
     var select = document.getElementById('selector-anio');
@@ -6042,6 +6075,8 @@ async function copiarEjercicio2027a2026EnNube() {
         window.alert('El año ' + year + ' queda fijado como año base.');
       }
     });
+    ajustarEspacio();
+    window.addEventListener('resize', ajustarEspacio);
   }
 
   if (document.readyState === 'loading') {
