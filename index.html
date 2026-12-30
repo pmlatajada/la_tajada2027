@@ -2400,9 +2400,23 @@ function tramoIds(anio){
   return { min: o + 1, max: o + ID_TRAMO - 1, off: o };
 }
 function leerDatosAnio(anio){
-  try { const l = JSON.parse(localStorage.getItem(claveDatos(anio)) || 'null'); if (Array.isArray(l) && l.length) return l; } catch (e) {}
+  // Una lista vacía guardada representa un ejercicio creado y debe respetarse.
+  try {
+    const raw = localStorage.getItem(claveDatos(anio));
+    if (raw !== null) {
+      const lista = JSON.parse(raw);
+      if (Array.isArray(lista)) return lista;
+    }
+  } catch (e) {}
+  // Compatibilidad con la clave antigua, únicamente para el ejercicio 2027.
   if (anio === ANIO_ID_BASE) {
-    try { const leg = JSON.parse(localStorage.getItem('lt27_data_v7') || 'null'); if (Array.isArray(leg) && leg.length) return leg; } catch (e) {}
+    try {
+      const rawLegacy = localStorage.getItem('lt27_data_v7');
+      if (rawLegacy !== null) {
+        const legacy = JSON.parse(rawLegacy);
+        if (Array.isArray(legacy)) return legacy;
+      }
+    } catch (e) {}
   }
   return null;
 }
@@ -2417,9 +2431,9 @@ function anioBaseDatos(){
 function anioInicialDatos(){
   let guardado = NaN;
   try { guardado = parseInt(localStorage.getItem('lt27_anio_actual'), 10); } catch (e) {}
-  if (anioValido(guardado) && leerDatosAnio(guardado)) return guardado;
+  if (anioValido(guardado) && leerDatosAnio(guardado) !== null) return guardado;
   const base = anioBaseDatos();
-  if (leerDatosAnio(base)) return base;
+  if (anioValido(base)) return base;
   return ANIO_ID_BASE;
 }
 let anioDatos = anioInicialDatos();
@@ -5701,107 +5715,143 @@ initLockUI();;
     </div>
   </div>
 
-
-<iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div id="scrnli_recorder_root"></div><div style="all: initial !important"></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div id="scrnli_recorder_root"></div><div style="all: initial !important"></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><div id="scrnli_recorder_root"></div><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div id="scrnli_recorder_root"></div><div style="all: initial !important"></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><div id="scrnli_recorder_root"></div><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><script src="js/selector-anio.js"></script><div id="scrnli_recorder_root"></div><div id="scrnli_recorder_root"></div><div id="scrnli_recorder_root"></div><div id="scrnli_recorder_root"></div><div id="scrnli_recorder_root"></div>
-<iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><script>
-(function () {
-  function arrancarSinClave() {
-    try {
-      entryVerified = true;
-      lockDialogOpen = false;
-      canEdit = true;
-      document.body.classList.remove('lock-open', 'readonly');
-      hideLockOverlay();
-      updateLockButton();
-      startCloudAutoBackup();
-      cloudDirty = true;
-      setCloudStatus('pending', '☁ Auto-sync: subiendo…');
-    } catch (err) { console.error('arrancarSinClave', err); }
-  }
-  window.addEventListener('load', function () {
-    setTimeout(arrancarSinClave, 100);
-    setTimeout(arrancarSinClave, 800);
-  });
-})();
-</script>
 <script>
-window.addEventListener('load', function () {
-  setTimeout(function () {
-    var prev = window.showConfirm;
-    if (typeof prev !== 'function' || prev.__sinConfirmar) return;
-    var nuevo = function (msg, onOk, onCancel, titulo) {
-      if (!/publicar/i.test(String(titulo || ''))) {
-        if (typeof onOk === 'function') onOk();
-        return;
-      }
-      return prev.apply(this, arguments);
-    };
-    nuevo.__sinConfirmar = true;
-    window.showConfirm = nuevo;
-  }, 1500);
-});
-</script><div id="scrnli_recorder_root"></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><script>
+/* Selector anual: cada ejercicio mantiene sus propios datos.
+   El año base solo se utiliza como plantilla al crear un ejercicio nuevo. */
 (function () {
-  function reiniciarParaAnioNuevo(d) {
-    var c = Object.assign({}, d);
-    delete c._sid;
-    c.recibido = 0;
-    c.fechaPagoMant = null;
-    c.fechaPagoCuota = null;
-    c.pagoCena = null;
-    c.sabado = 0; c.domingo = 0; c.lunes = 0; c.cenaSabado = 0;
-    c.importeCena = 0;
-    return c;
-  }
-  function origenParaCopia(anioNuevo) {
-    var candidatos = [anioBaseDatos(), ANIO_ID_BASE];
-    for (var i = 0; i < candidatos.length; i++) {
-      if (candidatos[i] === anioNuevo) continue;
-      var l = leerDatosAnio(candidatos[i]);
-      if (l && l.length) return l;
-    }
-    if (anioNuevo === ANIO_ID_BASE) return datosEmbebidos(ANIO_ID_BASE);
-    return null;
-  }
-  window.cambiarAnioDatos = async function (nuevo) {
-    if (!anioValido(nuevo) || nuevo === anioDatos) return;
-    try { guardarDatosAnio(anioDatos, data); } catch (e) {}
-    anioDatos = nuevo;
-    window.anioDatos = nuevo;
-    try { localStorage.setItem('lt27_anio_actual', String(nuevo)); } catch (e) {}
-    clearTimeout(cloudTimer);
-    cloudDirty = false;
-    history = [];
-    sessionEdits = 0;
-    try { if (selected && selected.clear) selected.clear(); } catch (e) {}
-    var lista = leerDatosAnio(nuevo);
-    var copiado = false;
-    if (!lista || !lista.length) {
-      var origen = origenParaCopia(nuevo);
-      lista = origen ? origen.map(reiniciarParaAnioNuevo) : [];
-      copiado = !!(origen && origen.length);
-      guardarDatosAnio(nuevo, lista);
-    }
-    data = lista;
-    data.forEach(function (d) { if (d.recibido == null) d.recibido = 0; });
-    try { changeLog = JSON.parse(localStorage.getItem(claveLog(nuevo)) || '[]') || []; } catch (e) { changeLog = []; }
-    render();
-    if (typeof showToast === 'function') {
-      showToast({ kind: 'ok', title: 'Año ' + nuevo, msg: (copiado ? 'Lista copiada del año base · ' : '') + data.length + ' socios', ttl: 4000 });
-    }
-    try {
-      var ok = await loadFromCloud(nuevo);
-      if (ok) render();
-    } catch (e) {}
-  };
-  document.addEventListener('cambioAnio', function (e) {
-    var a = parseInt(e && e.detail, 10);
-    if (anioValido(a)) { try { window.cambiarAnioDatos(a); } catch (err) {} }
-  });
-  try {
-    if (typeof window.fijarAnioMostrado === 'function') window.fijarAnioMostrado(anioDatos);
-  } catch (e) {}
-})();
-</script>
+  'use strict';
+  if (window.__lt27YearSelectorInstalled) return;
+  window.__lt27YearSelectorInstalled = true;
 
-<iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><div id="bloque-anio" data-vivo="1" style="position: fixed; top: 8px; right: 8px; z-index: 9999; background: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); border-radius: 6px; padding: 6px 10px; font: 14px sans-serif; box-shadow: rgba(0, 0, 0, 0.2) 0px 1px 4px;"><label for="selector-anio">Año: </label><select id="selector-anio"><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option><option value="2033">2033</option><option value="2034">2034</option><option value="2035">2035</option><option value="2036">2036</option><option value="nuevo">+ Añadir año...</option></select> <button type="button" id="btn-base" disabled="">Fijar como año base</button> <span id="info-base">(año base)</span></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><div id="bloque-anio" data-vivo="1" style="position: fixed; top: 8px; right: 8px; z-index: 9999; background: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); border-radius: 6px; padding: 6px 10px; font: 14px sans-serif; box-shadow: rgba(0, 0, 0, 0.2) 0px 1px 4px;"><label for="selector-anio">Año: </label><select id="selector-anio"><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option><option value="2033">2033</option><option value="2034">2034</option><option value="2035">2035</option><option value="2036">2036</option><option value="nuevo">+ Añadir año...</option></select> <button type="button" id="btn-base" disabled="">Fijar como año base</button> <span id="info-base">(año base)</span></div><div id="bloque-anio" data-vivo="1" style="position: fixed; top: 8px; right: 8px; z-index: 9999; background: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); border-radius: 6px; padding: 6px 10px; font: 14px sans-serif; box-shadow: rgba(0, 0, 0, 0.2) 0px 1px 4px;"><label for="selector-anio">Año: </label><select id="selector-anio"><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option><option value="2033">2033</option><option value="2034">2034</option><option value="2035">2035</option><option value="2036">2036</option><option value="nuevo">+ Añadir año...</option></select> <button type="button" id="btn-base" disabled="">Fijar como año base</button> <span id="info-base">(año base)</span></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><div id="bloque-anio" data-vivo="1" style="position: fixed; top: 8px; right: 8px; z-index: 9999; background: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); border-radius: 6px; padding: 6px 10px; font: 14px sans-serif; box-shadow: rgba(0, 0, 0, 0.2) 0px 1px 4px;"><label for="selector-anio">Año: </label><select id="selector-anio"><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option><option value="2033">2033</option><option value="2034">2034</option><option value="2035">2035</option><option value="2036">2036</option><option value="nuevo">+ Añadir año...</option></select> <button type="button" id="btn-base" disabled="">Fijar como año base</button> <span id="info-base">(año base)</span></div><div id="bloque-anio" data-vivo="1" style="position: fixed; top: 8px; right: 8px; z-index: 9999; background: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); border-radius: 6px; padding: 6px 10px; font: 14px sans-serif; box-shadow: rgba(0, 0, 0, 0.2) 0px 1px 4px;"><label for="selector-anio">Año: </label><select id="selector-anio"><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option><option value="2033">2033</option><option value="2034">2034</option><option value="2035">2035</option><option value="2036">2036</option><option value="nuevo">+ Añadir año...</option></select> <button type="button" id="btn-base" disabled="">Fijar como año base</button> <span id="info-base">(año base)</span></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><div id="bloque-anio" data-vivo="1" style="position: fixed; top: 8px; right: 8px; z-index: 9999; background: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); border-radius: 6px; padding: 6px 10px; font: 14px sans-serif; box-shadow: rgba(0, 0, 0, 0.2) 0px 1px 4px;"><label for="selector-anio">Año: </label><select id="selector-anio"><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option><option value="2033">2033</option><option value="2034">2034</option><option value="2035">2035</option><option value="2036">2036</option><option value="nuevo">+ Añadir año...</option></select> <button type="button" id="btn-base" disabled="">Fijar como año base</button> <span id="info-base">(año base)</span></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><div id="bloque-anio" data-vivo="1" style="position: fixed; top: 8px; right: 8px; z-index: 9999; background: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); border-radius: 6px; padding: 6px 10px; font: 14px sans-serif; box-shadow: rgba(0, 0, 0, 0.2) 0px 1px 4px;"><label for="selector-anio">Año: </label><select id="selector-anio"><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option><option value="2033">2033</option><option value="2034">2034</option><option value="2035">2035</option><option value="2036">2036</option><option value="nuevo">+ Añadir año...</option></select> <button type="button" id="btn-base" disabled="">Fijar como año base</button> <span id="info-base">(año base)</span></div><div id="bloque-anio" data-vivo="1" style="position: fixed; top: 8px; right: 8px; z-index: 9999; background: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); border-radius: 6px; padding: 6px 10px; font: 14px sans-serif; box-shadow: rgba(0, 0, 0, 0.2) 0px 1px 4px;"><label for="selector-anio">Año: </label><select id="selector-anio"><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option><option value="2033">2033</option><option value="2034">2034</option><option value="2035">2035</option><option value="2036">2036</option><option value="nuevo">+ Añadir año...</option></select> <button type="button" id="btn-base" disabled="">Fijar como año base</button> <span id="info-base">(año base)</span></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><div id="bloque-anio" data-vivo="1" style="position: fixed; top: 8px; right: 8px; z-index: 9999; background: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); border-radius: 6px; padding: 6px 10px; font: 14px sans-serif; box-shadow: rgba(0, 0, 0, 0.2) 0px 1px 4px;"><label for="selector-anio">Año: </label><select id="selector-anio"><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option><option value="2031">2031</option><option value="2032">2032</option><option value="2033">2033</option><option value="2034">2034</option><option value="2035">2035</option><option value="2036">2036</option><option value="nuevo">+ Añadir año...</option></select> <button type="button" id="btn-base" disabled="">Fijar como año base</button> <span id="info-base">(año base)</span></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div><iframe src="chrome-extension://ijejnggjjphlenbhmjhhgcdpehhacaal/audio-devices.html" allow="microphone" style="display: none;"></iframe><input type="file" id="" name="file" style="display: none;"><div data-v-204511e1=""><div data-v-204511e1="" class="container_selected_area" style="cursor: crosshair;"></div> <div data-v-204511e1="" class="area" style="left: 0px; top: 0px; width: 0px; height: 0px;"></div></div><div id="recorder_selected_root"></div><div style="all: initial !important"></div></body></html>
+  var BASE_KEY = 'anioBase';
+  var CURRENT_KEY = 'lt27_anio_actual';
+
+  function validYear(year) {
+    return Number.isInteger(year) && year >= 2000 && year <= 2100;
+  }
+  function baseYear() {
+    var year = parseInt(localStorage.getItem(BASE_KEY), 10);
+    return validYear(year) ? year : 2027;
+  }
+  function currentYear() {
+    var year = parseInt(localStorage.getItem(CURRENT_KEY), 10);
+    return validYear(year) ? year : baseYear();
+  }
+  function availableYears() {
+    var years = [];
+    for (var year = 2026; year <= 2036; year++) years.push(year);
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        var match = key && key.match(/^lt27_data_v7@(\d{4})$/);
+        if (match) {
+          var found = Number(match[1]);
+          if (validYear(found) && years.indexOf(found) < 0) years.push(found);
+        }
+      }
+    } catch (e) {}
+    [baseYear(), currentYear()].forEach(function (year) {
+      if (validYear(year) && years.indexOf(year) < 0) years.push(year);
+    });
+    return years.sort(function (a, b) { return a - b; });
+  }
+  function addOption(select, year) {
+    if (Array.prototype.some.call(select.options, function (option) {
+      return option.value === String(year);
+    })) return;
+    var option = document.createElement('option');
+    option.value = String(year);
+    option.textContent = String(year);
+    var addOptionNode = select.querySelector('option[value="nuevo"]');
+    select.insertBefore(option, addOptionNode || null);
+  }
+  function updateBaseUI() {
+    var select = document.getElementById('selector-anio');
+    var button = document.getElementById('btn-base');
+    var info = document.getElementById('info-base');
+    if (!select || !button || !info) return;
+    var selectedYear = Number(select.value);
+    var base = baseYear();
+    button.disabled = !validYear(selectedYear) || selectedYear === base;
+    info.textContent = selectedYear === base ? '(año base)' : '(año base: ' + base + ')';
+  }
+  function syncSelector(year) {
+    var select = document.getElementById('selector-anio');
+    if (!select) return;
+    availableYears().forEach(function (item) { addOption(select, item); });
+    addOption(select, year);
+    select.value = String(year);
+    updateBaseUI();
+  }
+  window.fijarAnioMostrado = syncSelector;
+
+  function init() {
+    if (document.getElementById('bloque-anio')) return;
+    var block = document.createElement('div');
+    block.id = 'bloque-anio';
+    block.innerHTML =
+      '<label for="selector-anio">Año: </label>' +
+      '<select id="selector-anio" aria-label="Seleccionar ejercicio"></select> ' +
+      '<button type="button" id="btn-base">Fijar como año base</button> ' +
+      '<span id="info-base"></span>';
+    block.style.cssText =
+      'position:fixed;top:8px;right:8px;z-index:9999;background:var(--card,#fff);' +
+      'color:var(--text,#111);border:1px solid var(--border,#ccc);border-radius:6px;' +
+      'padding:6px 10px;font:14px sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.2);';
+    document.body.appendChild(block);
+
+    var select = block.querySelector('#selector-anio');
+    availableYears().forEach(function (year) { addOption(select, year); });
+    var add = document.createElement('option');
+    add.value = 'nuevo';
+    add.textContent = '+ Añadir año...';
+    select.appendChild(add);
+    select.value = String(currentYear());
+    updateBaseUI();
+
+    select.addEventListener('change', function () {
+      if (select.value === 'nuevo') {
+        var raw = window.prompt('¿Qué año quieres añadir? (por ejemplo, 2037)');
+        var year = Number(String(raw || '').trim());
+        if (!validYear(year)) {
+          select.value = String(currentYear());
+          return;
+        }
+        addOption(select, year);
+        select.value = String(year);
+      }
+      var yearToOpen = Number(select.value);
+      if (!validYear(yearToOpen)) return;
+      updateBaseUI();
+      try { localStorage.setItem(CURRENT_KEY, String(yearToOpen)); } catch (e) {}
+      document.dispatchEvent(new CustomEvent('cambioAnio', { detail: yearToOpen }));
+    });
+
+    block.querySelector('#btn-base').addEventListener('click', function () {
+      var year = Number(select.value);
+      if (!validYear(year)) return;
+      try { localStorage.setItem(BASE_KEY, String(year)); } catch (e) {}
+      updateBaseUI();
+      if (typeof window.showToast === 'function') {
+        window.showToast({
+          kind: 'ok',
+          title: 'Año base actualizado',
+          msg: year + ' será la plantilla al crear ejercicios nuevos.',
+          ttl: 4000
+        });
+      } else {
+        window.alert('El año ' + year + ' queda fijado como año base.');
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+  } else {
+    init();
+  }
+})();
+
+</script>
+</body>
+</html>
