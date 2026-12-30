@@ -2439,18 +2439,7 @@ function anioInicialDatos(){
   if (anioValido(base)) return base;
   return ANIO_ID_BASE;
 }
-// Migración única solicitada: copiar los datos de 2027 al ejercicio 2026.
-(function copiarDatos2027a2026UnaVez() {
-  const marca = 'lt27_migracion_2027_a_2026_v1';
-  try {
-    if (localStorage.getItem(marca) === '1') return;
-    const copia2027 = structuredClone(ORIGINAL_DATA);
-    guardarDatosAnio(2026, copia2027);
-    localStorage.setItem(marca, '1');
-  } catch (e) {
-    console.error('No se pudieron copiar los datos de 2027 a 2026:', e);
-  }
-})();
+// La copia real 2027→2026 se ejecuta en bootstrap, después de poder consultar la nube.
 
 let anioDatos = anioInicialDatos();
 let data = leerDatosAnio(anioDatos) || ((anioDatos === ANIO_ID_BASE || anioDatos === 2026) ? datosEmbebidos(anioDatos) : []);
@@ -5715,8 +5704,73 @@ initLockUI();;
   updateHScroll();
   setTimeout(updateHScroll, 300);
   setTimeout(updateHScroll, 1000);
+async function copiarEjercicio2027a2026EnNube() {
+  const marca = 'lt27_migracion_2027_a_2026_nube_v2';
+  try {
+    if (localStorage.getItem(marca) === '1') return;
+    if (!CLOUD.enabled || !canEdit) {
+      console.warn('Migración 2027→2026 pendiente: se necesita conexión de nube con permisos de edición.');
+      return;
+    }
+
+    // Prioridad: registros vivos de 2027 en la nube; si no hay, usar el conjunto embebido 2027.
+    let origen = await fetchCloudRows(2027);
+    if (!Array.isArray(origen) || !origen.length) origen = datosEmbebidos(2027);
+    if (!Array.isArray(origen) || !origen.length) {
+      throw new Error('No se encontraron datos de 2027 para copiar.');
+    }
+
+    const copia = origen.map(function (socio) {
+      const d = Object.assign({}, socio);
+      delete d._sid;
+      return d;
+    });
+
+    // Reemplazar el tramo de 2026 en la nube para que no se mezclen filas antiguas.
+    const tramo26 = tramoIds(2026);
+    const borrado = await cloudFetch('?id=gte.' + tramo26.min + '&id=lte.' + tramo26.max, {
+      method: 'DELETE',
+      headers: { 'Prefer': 'return=minimal' }
+    });
+    if (!borrado.ok && borrado.status !== 204) {
+      throw new Error('No se pudo limpiar el tramo antiguo de 2026 (HTTP ' + borrado.status + ').');
+    }
+
+    // Guardar los registros con los identificadores propios del ejercicio 2026.
+    const payload = copia.map(function (row) {
+      const d = Object.assign({}, row);
+      delete d._sid;
+      return {
+        id: (Number(d.id) || 0) + tramo26.off,
+        data: d,
+        updated_at: new Date().toISOString()
+      };
+    });
+
+    for (let i = 0; i < payload.length; i += 80) {
+      const res = await cloudFetch('', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(payload.slice(i, i + 80))
+      });
+      if (!res.ok && res.status !== 201 && res.status !== 200) {
+        throw new Error('No se pudieron guardar los datos copiados en 2026 (HTTP ' + res.status + ').');
+      }
+    }
+
+    guardarDatosAnio(2026, copia);
+    localStorage.setItem(marca, '1');
+    // La marca antigua no debe impedir esta migración corregida.
+    localStorage.setItem('lt27_migracion_2027_a_2026_v1', '1');
+    console.info('Migración 2027→2026 completada:', copia.length, 'registros.');
+  } catch (e) {
+    console.error('Falló la copia real de 2027 a 2026:', e);
+  }
+}
+
 (async function bootstrap() {
   setCloudStatus('pending', '☁ Conectando…');
+  await copiarEjercicio2027a2026EnNube();
   // Base: datos embebidos solo para el año de los ids originales
   const esAnioBaseDatos = anioDatos === ANIO_ID_BASE;
   let base = esAnioBaseDatos ? datosEmbebidos(anioDatos) : [];
