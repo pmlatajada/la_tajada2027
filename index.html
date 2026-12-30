@@ -2439,7 +2439,7 @@ function anioInicialDatos(){
   if (anioValido(base)) return base;
   return ANIO_ID_BASE;
 }
-// La copia real 2027→2026 se ejecuta en bootstrap, después de poder consultar la nube.
+// 2026 y 2027 se mantienen como conjuntos independientes; no hay migración automática.
 
 let anioDatos = anioInicialDatos();
 let data = leerDatosAnio(anioDatos) || ((anioDatos === ANIO_ID_BASE || anioDatos === 2026) ? datosEmbebidos(anioDatos) : []);
@@ -3010,52 +3010,56 @@ function mergeById(baseList, incomingList) {
 
 async function loadFromCloud(anio) {
   if (!CLOUD.enabled) return false;
-  const anioCarga = anioValido(anio) ? anio : anioDatos;
-  setCloudStatus('pending', '☁ Cargando…');
+  const year = anioValido(anio) ? Number(anio) : Number(anioDatos);
+  setCloudStatus('pending', '☁ Cargando ejercicio ' + year + '…');
   try {
-    const rows = await fetchCloudRows(anioCarga);
-    if (!rows.length) {
-      setCloudStatus('err', '☁ Vacío');
+    const rows = await fetchCloudRows(year);
+    if (!Array.isArray(rows) || !rows.length) {
+      setCloudStatus('err', '☁ Ejercicio ' + year + ' vacío');
       return false;
     }
-    // Nunca sustituir por una nube con muchos menos registros (evita perder socios)
-    const esAnioBase = anioCarga === ANIO_ID_BASE;
-    const localCount = Array.isArray(data) ? data.length : 0;
-    const embebidos = datosEmbebidos(anioCarga);
-    const embeddedCount = esAnioBase && Array.isArray(embebidos) ? embebidos.length : 0;
-    const minKeep = Math.max(localCount, embeddedCount);
-    if (rows.length + 5 < minKeep && minKeep > 20) {
-      // Fusionar en vez de reemplazar
-      data = mergeById(data && data.length ? data : embebidos, rows);
-      setCloudStatus('ok', '☁ Fusionado (' + data.length + '; nube ' + rows.length + ')');
-    } else {
-      data = mergeById(rows, data && data.length ? data : []);
-      // si tras merge hay menos que el embebido, recuperar faltantes del embebido (solo año base)
-      if (esAnioBase && data.length + 5 < embeddedCount) {
-        data = mergeById(embebidos, data);
-      }
-      setCloudStatus('ok', '☁ En línea (' + data.length + ')');
+
+    // Leer y fusionar SIEMPRE el almacenamiento del año consultado, nunca el data global
+    // que puede pertenecer a otro ejercicio si el usuario cambia de selector durante la petición.
+    let localYear = leerDatosAnio(year);
+    if (!Array.isArray(localYear)) localYear = datosEmbebidos(year) || [];
+    const merged = mergeById(localYear, rows);
+
+    guardarDatosAnio(year, merged);
+
+    // Solo actualizar la tabla si el ejercicio sigue siendo el que se está mostrando.
+    if (Number(anioDatos) === year) {
+      data = merged;
+      render();
+      setCloudStatus('ok', '☁ Ejercicio ' + year + ' en línea (' + merged.length + ')');
     }
-    guardarDatosAnio(anioCarga, data);
     return true;
   } catch (e) {
-    console.error(e);
-    setCloudStatus('err', '☁ Sin conexión');
+    console.error('Error cargando ejercicio ' + year, e);
+    if (Number(anioDatos) === year) setCloudStatus('err', '☁ Sin conexión ejercicio ' + year);
     return false;
   }
 }
 
-async function saveToCloud() {
-  if (!CLOUD.enabled || !canEdit || cloudBusy) {
-    if (cloudBusy && canEdit) scheduleCloudSave(600);
+async function saveToCloud(anioObjetivo, filasObjetivo) {
+  const year = anioValido(Number(anioObjetivo)) ? Number(anioObjetivo) : Number(anioDatos);
+  // Copia inmutable: el temporizador no podrá guardar datos del año que se seleccione después.
+  const rowsSnapshot = Array.isArray(filasObjetivo)
+    ? structuredClone(filasObjetivo)
+    : structuredClone(data);
+
+  if (!CLOUD.enabled || !canEdit) return;
+  if (cloudBusy) {
+    // Reintentar con LA MISMA pareja año/datos; nunca reconstruirla desde variables globales.
+    setTimeout(function () { saveToCloud(year, rowsSnapshot); }, 700);
     return;
   }
+
   cloudBusy = true;
-  setCloudStatus('pending', '☁ Guardando…');
+  setCloudStatus('pending', '☁ Guardando ejercicio ' + year + '…');
   try {
-    // Upsert por id de socio (PK en columna data o id de fila)
-    const tramoNube = tramoIds(anioDatos);
-    const payload = data.map(row => {
+    const tramoNube = tramoIds(year);
+    const payload = rowsSnapshot.map(row => {
       const d = Object.assign({}, row);
       delete d._sid;
       return {
@@ -3064,42 +3068,30 @@ async function saveToCloud() {
         updated_at: new Date().toISOString()
       };
     });
-    // Enviar en lotes
+
     const chunk = 80;
     for (let i = 0; i < payload.length; i += chunk) {
       const batch = payload.slice(i, i + chunk);
       const res = await cloudFetch('', {
         method: 'POST',
-        headers: {
-          'Prefer': 'resolution=merge-duplicates,return=minimal'
-        },
+        headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify(batch)
       });
       if (!res.ok && res.status !== 201 && res.status !== 200) {
-        // fallback: uno a uno con PATCH/POST antiguo
-        for (const row of data.slice(i, i + chunk)) {
-          const d = Object.assign({}, row);
-          delete d._sid;
-          const body = JSON.stringify({ id: (Number(d.id) || 0) + tramoNube.off, data: d, updated_at: new Date().toISOString() });
-          const res2 = await cloudFetch('', {
-            method: 'POST',
-            headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-            body
-          });
-          if (!res2.ok && res2.status !== 201 && res2.status !== 200) {
-            throw new Error('Upsert ' + res2.status);
-          }
-        }
+        throw new Error('Guardado del ejercicio ' + year + ': HTTP ' + res.status);
       }
     }
+
     cloudDirty = false;
     cloudLastBackupAt = Date.now();
     const t = new Date(cloudLastBackupAt).toLocaleTimeString();
-    setCloudStatus('ok', '☁ Sincronizado ' + t + ' · Auto (' + data.length + ')');
-    try { localStorage.setItem('lt27_cloud_backup_at', String(cloudLastBackupAt)); } catch (e) {}
+    if (Number(anioDatos) === year) {
+      setCloudStatus('ok', '☁ Ejercicio ' + year + ' sincronizado ' + t + ' · ' + rowsSnapshot.length);
+    }
+    try { localStorage.setItem('lt27_cloud_backup_at@' + year, String(cloudLastBackupAt)); } catch (e) {}
   } catch (e) {
     console.error(e);
-    setCloudStatus('err', '☁ Error al guardar'); try { console.error(e); } catch(_){} 
+    if (Number(anioDatos) === year) setCloudStatus('err', '☁ Error al guardar ejercicio ' + year);
   } finally {
     cloudBusy = false;
   }
@@ -3108,10 +3100,14 @@ async function saveToCloud() {
 function scheduleCloudSave(ms) {
   if (!CLOUD.enabled) return;
   cloudDirty = true;
-  setCloudStatus('pending', '☁ Cambio local…');
+  const yearSnapshot = Number(anioDatos);
+  const dataSnapshot = structuredClone(data);
+  setCloudStatus('pending', '☁ Cambio local en ejercicio ' + yearSnapshot + '…');
   clearTimeout(cloudTimer);
   const wait = ms == null ? (CLOUD.debounceMs || 1500) : ms;
-  cloudTimer = setTimeout(() => { saveToCloud(); }, wait);
+  cloudTimer = setTimeout(function () {
+    saveToCloud(yearSnapshot, dataSnapshot);
+  }, wait);
 }
 
 function startCloudAutoBackup() {
@@ -3145,21 +3141,20 @@ function stopCloudAutoBackup() {
 
 async function cloudRefresh() {
   if (!CLOUD.enabled || cloudBusy) return;
+  const year = Number(anioDatos);
   try {
-    const rows = await fetchCloudRows(anioDatos);
-    if (!rows || !rows.length) return;
-    // Solo fusionar; no borrar socios locales
-    const before = data.length;
-    data = mergeById(data, rows);
-    if (data.length < before && anioDatos === ANIO_ID_BASE) {
-      // no debería ocurrir con mergeById
-      data = mergeById(data, datosEmbebidos(anioDatos));
-    }
-    guardarDatosAnio(anioDatos, data);
+    const rows = await fetchCloudRows(year);
+    if (!Array.isArray(rows) || !rows.length) return;
+    let localYear = leerDatosAnio(year);
+    if (!Array.isArray(localYear)) localYear = (Number(anioDatos) === year) ? structuredClone(data) : [];
+    const merged = mergeById(localYear, rows);
+    guardarDatosAnio(year, merged);
+    if (Number(anioDatos) !== year) return;
+    data = merged;
     render();
-    setCloudStatus('ok', '☁ En línea (' + data.length + ')');
+    setCloudStatus('ok', '☁ Ejercicio ' + year + ' en línea (' + merged.length + ')');
   } catch (e) {
-    /* silencioso en refresh */
+    console.warn('Error actualizando ejercicio ' + year, e);
   }
 }
 
@@ -3451,59 +3446,19 @@ document.addEventListener('cambioAnio', async function (evento) {
   const siguiente = Number(evento.detail);
   if (!anioValido(siguiente) || siguiente === anioDatos) return;
 
-  // Persistir el ejercicio actual antes de cambiar de conjunto.
-  guardarDatosAnio(anioDatos, data);
-  const anterior = anioDatos;
+  // Persistir y sincronizar el ejercicio saliente con su propio año antes del cambio.
+  const anterior = Number(anioDatos);
+  const datosAnteriores = structuredClone(data);
+  guardarDatosAnio(anterior, datosAnteriores);
+  if (cloudTimer) {
+    clearTimeout(cloudTimer);
+    cloudTimer = null;
+    await saveToCloud(anterior, datosAnteriores);
+  }
 
   let lista = leerDatosAnio(siguiente);
 
-  // Copia única desde la nube REAL de 2027 hacia la banda independiente de 2026.
-  // El marcador se escribe solo después de confirmar todos los lotes en Supabase.
-  if (siguiente === 2026) {
-    const marcaMigracion = 'lt27_cloud_migracion_2027_a_2026_v2';
-    let migrado = false;
-    try { migrado = localStorage.getItem(marcaMigracion) === '1'; } catch (e) {}
-    if (!migrado && CLOUD.enabled) {
-      try {
-        setCloudStatus('pending', '☁ Copiando datos 2027 → 2026…');
-        const origen2027 = await fetchCloudRows(2027);
-        if (!Array.isArray(origen2027) || origen2027.length === 0) {
-          throw new Error('La nube no devuelve registros para 2027; no se ha copiado nada.');
-        }
-        const tramoDestino = tramoIds(2026);
-        const copia2026 = origen2027.map(function (socio) {
-          const d = structuredClone(socio);
-          delete d._sid;
-          return d;
-        });
-        const payload = copia2026.map(function (d) {
-          return {
-            id: (Number(d.id) || 0) + tramoDestino.off,
-            data: d,
-            updated_at: new Date().toISOString()
-          };
-        });
-        for (let i = 0; i < payload.length; i += 80) {
-          const respuesta = await cloudFetch('', {
-            method: 'POST',
-            headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-            body: JSON.stringify(payload.slice(i, i + 80))
-          });
-          if (!respuesta.ok) {
-            throw new Error('No se pudo guardar el lote de 2026 (HTTP ' + respuesta.status + ').');
-          }
-        }
-        guardarDatosAnio(2026, copia2026);
-        try { localStorage.setItem(marcaMigracion, '1'); } catch (e) {}
-        lista = copia2026;
-        setCloudStatus('ok', '☁ Copiados ' + copia2026.length + ' registros de 2027 a 2026');
-      } catch (errorMigracion) {
-        console.error('Migración 2027 → 2026 fallida:', errorMigracion);
-        setCloudStatus('err', '☁ No se pudo copiar 2027 a 2026');
-        window.alert('No se han podido copiar los datos de 2027 a 2026. Revisa la conexión y los permisos de la nube. Detalle: ' + errorMigracion.message);
-      }
-    }
-  }
+  // No copiar automáticamente entre ejercicios: cada año conserva sus propios registros.
 
   // El año 2026 se inicializa con el conjunto importado, sin tocar 2027.
   if (siguiente === 2026 && (!Array.isArray(lista) || lista.length === 0)) {
@@ -5450,7 +5405,7 @@ async function saveNow() {
     setCloudStatus('pending', '☁ Guardando…');
     // Forzar guardado inmediato en nube
     clearTimeout(cloudTimer);
-    await saveToCloud();
+    await saveToCloud(anioDatos, data);
     const t = new Date().toLocaleTimeString();
     alert('Guardado.\\n\\n• En este navegador: sí\\n• En la nube: ' + (cloudDirty ? 'revisa el indicador ☁' : 'sí (' + t + ')') + '\\n\\nNota: GitHub solo aloja la web; los datos no se guardan en el repositorio, sino en la nube/local.');
   } catch (e) {
