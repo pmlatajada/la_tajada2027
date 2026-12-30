@@ -2439,6 +2439,19 @@ function anioInicialDatos(){
   if (anioValido(base)) return base;
   return ANIO_ID_BASE;
 }
+// Migración única solicitada: copiar los datos de 2027 al ejercicio 2026.
+(function copiarDatos2027a2026UnaVez() {
+  const marca = 'lt27_migracion_2027_a_2026_v1';
+  try {
+    if (localStorage.getItem(marca) === '1') return;
+    const copia2027 = structuredClone(ORIGINAL_DATA);
+    guardarDatosAnio(2026, copia2027);
+    localStorage.setItem(marca, '1');
+  } catch (e) {
+    console.error('No se pudieron copiar los datos de 2027 a 2026:', e);
+  }
+})();
+
 let anioDatos = anioInicialDatos();
 let data = leerDatosAnio(anioDatos) || ((anioDatos === ANIO_ID_BASE || anioDatos === 2026) ? datosEmbebidos(anioDatos) : []);
 if (anioDatos === 2026 && (!Array.isArray(data) || data.length === 0)) {
